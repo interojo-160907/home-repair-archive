@@ -46,8 +46,10 @@
   dialog img { display: block; user-select: none; }
   dialog a { color: #baf5ed; }
   dialog footer { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; padding-top: 9px; }
-  dialog button { border: 0; border-radius: 6px; padding: 5px 11px; cursor: pointer; }
-  dialog button:disabled { opacity: .45; cursor: default; }
+  dialog button { border: 1px solid #62777b; border-radius: 6px; padding: 5px 11px; background: #34484c; color: #fff; cursor: pointer; }
+  dialog button:enabled:hover { background: #455e63; }
+  dialog button:disabled { background: #263538; border-color: #394b4d; color: #a2b2b5; cursor: default; }
+  dialog button:focus-visible, dialog a:focus-visible { outline: 2px solid #baf5ed; outline-offset: 2px; }
   #zoom-level { min-width: 45px; margin: 0; text-align: center; color: inherit; }
   #full-image { margin-left: auto; }
   @media (max-width: 600px) {
