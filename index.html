@@ -40,8 +40,8 @@
   dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
   dialog::backdrop { background: #000b; }
   dialog header { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-bottom: 8px; }
-  .photo-stage { overflow: auto; background: #101819; border-radius: 8px; overscroll-behavior: contain; touch-action: pan-x pan-y; }
-  .photo-stage.zoomed { cursor: grab; }
+  .photo-stage { overflow: auto; background: #101819; border-radius: 8px; overscroll-behavior: contain; touch-action: pan-y; }
+  .photo-stage.zoomed { cursor: grab; touch-action: pan-x pan-y; }
   .photo-stage.dragging { cursor: grabbing; }
   .photo-canvas { display: grid; place-items: center; min-width: 100%; min-height: 100%; }
   dialog img { display: block; user-select: none; }
@@ -290,6 +290,7 @@
   let zoom = 1;
   let drag = null;
   let pinch = null;
+  let swipe = null;
 
   function filter() {
     const terms = search.value.trim().toLowerCase().split(/\s+/);
@@ -391,7 +392,13 @@
     };
   }
   stage.addEventListener('touchstart', event => {
-    if (event.touches.length === 2) pinch = touchGeometry(event.touches);
+    if (event.touches.length === 1 && zoom === 1) {
+      const touch = event.touches[0];
+      swipe = {id: touch.identifier, x: touch.clientX, y: touch.clientY};
+    } else {
+      swipe = null;
+      if (event.touches.length === 2) pinch = touchGeometry(event.touches);
+    }
   }, {passive: true});
   stage.addEventListener('touchmove', event => {
     if (!pinch || event.touches.length !== 2) return;
@@ -400,9 +407,21 @@
     if (pinch.distance > 0) setZoom(zoom * point.distance / pinch.distance, point);
     pinch = point;
   }, {passive: false});
-  function endPinch() { pinch = null; }
-  stage.addEventListener('touchend', endPinch);
-  stage.addEventListener('touchcancel', endPinch);
+  stage.addEventListener('touchend', event => {
+    if (swipe && zoom === 1 && event.touches.length === 0) {
+      const touch = [...event.changedTouches].find(item => item.identifier === swipe.id);
+      if (touch) {
+        const dx = touch.clientX - swipe.x;
+        const dy = touch.clientY - swipe.y;
+        if (Math.abs(dx) >= 46 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+          showPhoto(photoIndex + (dx < 0 ? 1 : -1));
+        }
+      }
+    }
+    swipe = null;
+    pinch = null;
+  });
+  stage.addEventListener('touchcancel', () => { swipe = null; pinch = null; });
   dialog.addEventListener('keydown', event => {
     const action = {ArrowLeft: () => showPhoto(photoIndex - 1), ArrowRight: () => showPhoto(photoIndex + 1),
       '+': () => setZoom(zoom * 1.25), '-': () => setZoom(zoom / 1.25), '0': () => setZoom(1)}[event.key];
