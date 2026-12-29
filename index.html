@@ -39,7 +39,7 @@
   dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
   dialog::backdrop { background: #000b; }
   dialog header { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-bottom: 8px; }
-  .photo-stage { overflow: auto; background: #101819; border-radius: 8px; overscroll-behavior: contain; }
+  .photo-stage { overflow: auto; background: #101819; border-radius: 8px; overscroll-behavior: contain; touch-action: pan-x pan-y; }
   .photo-stage.zoomed { cursor: grab; }
   .photo-stage.dragging { cursor: grabbing; }
   .photo-canvas { display: grid; place-items: center; min-width: 100%; min-height: 100%; }
@@ -50,7 +50,36 @@
   dialog button:disabled { opacity: .45; cursor: default; }
   #zoom-level { min-width: 45px; margin: 0; text-align: center; color: inherit; }
   #full-image { margin-left: auto; }
-  @media (max-width: 600px) { .comparison { grid-template-columns: 1fr; } main { padding: 20px 12px; } }
+  @media (max-width: 600px) {
+    main { padding: 22px 12px 30px; }
+    h1 { font-size: clamp(21px, 6vw, 30px); }
+    .summary { font-size: 13px; }
+    .tabs { gap: 0; margin-top: 15px; }
+    .tabs button { flex: 1 0 auto; min-height: 44px; padding: 7px 6px; font-size: 13px; }
+    .tabs span { margin-left: 1px; font-size: 11px; }
+    .filters { display: grid; grid-template-columns: minmax(105px, .8fr) minmax(0, 1.3fr); gap: 9px; }
+    .filters label { font-size: 13px; }
+    .filters input, .filters select { width: 100%; min-height: 44px; padding: 7px 8px; font-size: 16px; }
+    .record { padding: 12px; margin-bottom: 10px; }
+    .record h2 { font-size: 18px; }
+    dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 10px; font-size: 13px; }
+    dl div { align-items: baseline; flex-wrap: wrap; gap: 0 5px; }
+    dt { white-space: nowrap; }
+    .comparison { gap: 7px; }
+    .group { padding: 7px; }
+    .gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+    .gallery a:only-child { grid-column: 1 / -1; }
+    .gallery img { height: clamp(74px, 24vw, 130px); object-fit: cover; }
+    .gallery a:only-child img { object-fit: contain; }
+    .empty { font-size: 13px; }
+    dialog { width: 100%; max-width: none; height: 100dvh; max-height: none; border-radius: 0; padding: max(9px, env(safe-area-inset-top)) 8px max(9px, env(safe-area-inset-bottom)); }
+    dialog header { gap: 6px; }
+    dialog header strong { font-size: 13px; }
+    dialog button { min-height: 44px; min-width: 44px; padding: 6px 8px; }
+    dialog footer { gap: 4px; font-size: 13px; }
+    #zoom-level { min-width: 37px; font-size: 12px; }
+    #full-image { display: inline-flex; align-items: center; min-height: 44px; }
+  }
 </style>
 <main>
   <h1>510동 0703호 하자보수 백업</h1>
@@ -247,6 +276,7 @@
   let photoIndex = 0;
   let zoom = 1;
   let drag = null;
+  let pinch = null;
 
   function filter() {
     const terms = search.value.trim().toLowerCase().split(/\s+/);
@@ -335,6 +365,27 @@
     stage.scrollTop = drag.top + drag.y - event.clientY;
   });
   stage.addEventListener('lostpointercapture', () => { drag = null; stage.classList.remove('dragging'); });
+  function touchGeometry(touches) {
+    const [first, second] = touches;
+    return {
+      distance: Math.hypot(first.clientX - second.clientX, first.clientY - second.clientY),
+      clientX: (first.clientX + second.clientX) / 2,
+      clientY: (first.clientY + second.clientY) / 2
+    };
+  }
+  stage.addEventListener('touchstart', event => {
+    if (event.touches.length === 2) pinch = touchGeometry(event.touches);
+  }, {passive: true});
+  stage.addEventListener('touchmove', event => {
+    if (!pinch || event.touches.length !== 2) return;
+    if (event.cancelable) event.preventDefault();
+    const point = touchGeometry(event.touches);
+    if (pinch.distance > 0) setZoom(zoom * point.distance / pinch.distance, point);
+    pinch = point;
+  }, {passive: false});
+  function endPinch() { pinch = null; }
+  stage.addEventListener('touchend', endPinch);
+  stage.addEventListener('touchcancel', endPinch);
   dialog.addEventListener('keydown', event => {
     const action = {ArrowLeft: () => showPhoto(photoIndex - 1), ArrowRight: () => showPhoto(photoIndex + 1),
       '+': () => setZoom(zoom * 1.25), '-': () => setZoom(zoom / 1.25), '0': () => setZoom(1)}[event.key];
