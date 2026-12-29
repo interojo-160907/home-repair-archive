@@ -295,7 +295,7 @@
   let drag = null;
   let pinch = null;
   let swipe = null;
-  let noticeTimer = null;
+  let pendingBoundary = null;
 
   function filter() {
     const terms = search.value.trim().toLowerCase().split(/\s+/);
@@ -346,15 +346,17 @@
   }
 
   function clearPhotoNotice() {
-    clearTimeout(noticeTimer);
-    noticeTimer = null;
+    pendingBoundary = null;
     photoNotice.textContent = '';
   }
 
-  function closeAtPhotoBoundary(isFirst) {
-    if (noticeTimer !== null) return;
-    photoNotice.textContent = isFirst ? '첫 페이지입니다.' : '마지막 페이지입니다.';
-    noticeTimer = setTimeout(() => dialog.close(), 1000);
+  function handlePhotoBoundary(boundary) {
+    if (pendingBoundary === boundary) {
+      dialog.close();
+      return;
+    }
+    pendingBoundary = boundary;
+    photoNotice.textContent = boundary === 'first' ? '첫 페이지입니다.' : '마지막 페이지입니다.';
   }
 
   function showPhoto(index) {
@@ -433,7 +435,7 @@
         const dy = touch.clientY - swipe.y;
         if (Math.abs(dx) >= 46 && Math.abs(dx) > Math.abs(dy) * 1.4) {
           const target = photoIndex + (dx < 0 ? 1 : -1);
-          if (target < 0 || target >= gallery.length) closeAtPhotoBoundary(target < 0);
+          if (target < 0 || target >= gallery.length) handlePhotoBoundary(target < 0 ? 'first' : 'last');
           else showPhoto(target);
         }
       }
