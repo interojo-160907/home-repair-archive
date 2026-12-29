@@ -45,6 +45,8 @@
   .photo-stage.dragging { cursor: grabbing; }
   .photo-canvas { display: grid; place-items: center; min-width: 100%; min-height: 100%; }
   dialog img { display: block; user-select: none; }
+  .photo-notice { position: absolute; bottom: 16%; left: 50%; transform: translateX(-50%); max-width: calc(100% - 24px); width: max-content; padding: 9px 16px; border-radius: 20px; background: #101819; color: #fff; box-shadow: 0 2px 12px #0007; font-weight: 700; pointer-events: none; }
+  .photo-notice:empty { opacity: 0; }
   dialog a { color: #baf5ed; }
   dialog footer { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; padding-top: 9px; }
   dialog button { border: 1px solid #62777b; border-radius: 6px; padding: 5px 11px; background: #34484c; color: #fff; cursor: pointer; }
@@ -245,6 +247,7 @@
 <dialog aria-labelledby="photo-title">
   <header><strong id="photo-title"></strong><form method="dialog"><button>닫기</button></form></header>
   <div class="photo-stage" tabindex="0" aria-label="확대 사진"><div class="photo-canvas"><img id="preview" alt="" draggable="false"></div></div>
+  <div class="photo-notice" id="photo-notice" role="status"></div>
   <footer>
     <button type="button" id="previous">이전</button><button type="button" id="next">다음</button>
     <button type="button" id="zoom-out" aria-label="축소">−</button><output id="zoom-level" aria-live="polite">100%</output>
@@ -262,6 +265,7 @@
   const canvas = document.querySelector('.photo-canvas');
   const preview = document.querySelector('#preview');
   const photoTitle = document.querySelector('#photo-title');
+  const photoNotice = document.querySelector('#photo-notice');
   const fullImage = document.querySelector('#full-image');
   const previous = document.querySelector('#previous');
   const next = document.querySelector('#next');
@@ -291,6 +295,7 @@
   let drag = null;
   let pinch = null;
   let swipe = null;
+  let noticeTimer = null;
 
   function filter() {
     const terms = search.value.trim().toLowerCase().split(/\s+/);
@@ -340,8 +345,21 @@
     stage.classList.toggle('zoomed', stage.scrollWidth > stage.clientWidth || stage.scrollHeight > stage.clientHeight);
   }
 
+  function clearPhotoNotice() {
+    clearTimeout(noticeTimer);
+    noticeTimer = null;
+    photoNotice.textContent = '';
+  }
+
+  function closeAtPhotoBoundary(isFirst) {
+    if (noticeTimer !== null) return;
+    photoNotice.textContent = isFirst ? '첫 페이지입니다.' : '마지막 페이지입니다.';
+    noticeTimer = setTimeout(() => dialog.close(), 1000);
+  }
+
   function showPhoto(index) {
     if (index < 0 || index >= gallery.length) return;
+    clearPhotoNotice();
     photoIndex = index;
     const photo = gallery[index];
     photoTitle.textContent = `${photo.getAttribute('aria-label')} · ${index + 1}/${gallery.length}`;
@@ -415,7 +433,7 @@
         const dy = touch.clientY - swipe.y;
         if (Math.abs(dx) >= 46 && Math.abs(dx) > Math.abs(dy) * 1.4) {
           const target = photoIndex + (dx < 0 ? 1 : -1);
-          if (target < 0 || target >= gallery.length) dialog.close();
+          if (target < 0 || target >= gallery.length) closeAtPhotoBoundary(target < 0);
           else showPhoto(target);
         }
       }
@@ -430,6 +448,9 @@
     if (action) { event.preventDefault(); action(); }
   });
   window.addEventListener('resize', () => { if (dialog.open) setZoom(zoom); });
-  dialog.addEventListener('close', () => preview.removeAttribute('src'));
+  dialog.addEventListener('close', () => {
+    clearPhotoNotice();
+    preview.removeAttribute('src');
+  });
 </script>
 </html>
